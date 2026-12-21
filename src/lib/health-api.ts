@@ -124,6 +124,11 @@ export type MonitoringStage = {
 };
 export type MonitoringCapabilities = { stages: MonitoringStage[] };
 
+/** Whether the Monitoring section is worth offering: the role may monitor a stage that has a metrics backend. Slim
+ * has none (ADR 0024), and its monitoring page would be mostly panels reading "not available". */
+export const monitoringOffered = (caps: MonitoringCapabilities): boolean =>
+  caps.stages.some((s) => s.capabilities.some((c) => c.name === "metrics" && c.status === "available"));
+
 function explain(status: number, stage: string, detail?: string): string {
   if (status === 0) return "The monitoring API isn’t answering, so nothing on this page can be shown as healthy.";
   if (status === 401) return "Your session has expired. Reload the page to sign in again.";

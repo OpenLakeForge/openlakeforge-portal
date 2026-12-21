@@ -414,11 +414,12 @@ describe("navigation item", () => {
   const shell = () => render(<MemoryRouter><AppShell>x</AppShell></MemoryRouter>);
   const nav = () => within(screen.getByRole("navigation", { name: "Primary" }));
 
-  it("appears under Queries when a stage is offered", async () => {
+  it("appears under Services when a stage is offered, whatever else the deployment lacks", async () => {
     api(base);
     shell();
     expect(await nav().findByRole("link", { name: "Files" })).toHaveAttribute("href", "/files");
-    expect(nav().getAllByRole("link").map((l) => l.textContent)).toEqual(["Services", "Monitoring", "Queries", "Files"]);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(nav().getAllByRole("link").map((l) => l.textContent)).toEqual(["Services", "Files"]);
   });
 
   it.each([
@@ -427,7 +428,7 @@ describe("navigation item", () => {
   ])("is absent with %s", async (_n, reply) => {
     const calls = api({ "GET /api/v1/file-capabilities": reply });
     shell();
-    await waitFor(() => expect(calls).toHaveLength(1));
+    await waitFor(() => expect(calls.filter((c) => c.url.pathname === "/api/v1/file-capabilities")).toHaveLength(1));
     await new Promise((r) => setTimeout(r, 20));
     expect(nav().queryByRole("link", { name: "Files" })).toBeNull();
   });

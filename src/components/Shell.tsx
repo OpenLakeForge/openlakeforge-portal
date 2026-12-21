@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink } from "react-router";
 import { getFileCapabilities } from "../lib/files-api";
+import { getMonitoringCapabilities, monitoringOffered } from "../lib/health-api";
+import { getCapabilities as getQueryCapabilities } from "../lib/query-api";
 
 /** The OpenLakeForge mark: navy anvil (light on dark themes), azure ripples. */
 function Mark() {
@@ -35,26 +37,38 @@ const items = [
   { to: "/queries", label: "Queries", icon: "/icons/search.svg" },
   { to: "/files", label: "Files", icon: "/icons/folder-open.svg" },
 ];
-/** Files is offered only when the API reports a stage the person may browse. Server render and the first
- * paint leave it out, so a viewer never sees an item that then disappears. */
-function useFilesAccess() {
-  const [allowed, setAllowed] = useState(false);
+type Access = { files: boolean; queries: boolean; monitoring: boolean };
+const NONE: Access = { files: false, queries: false, monitoring: false };
+
+/** Each section other than Services is offered only when its capabilities call says this deployment and this role
+ * can use it: Files needs a stage the person may browse, Queries a stage with a query engine, Monitoring a stage with
+ * a metrics backend (Slim has none). Server render and the first paint offer nothing, so a person never sees an item
+ * that then disappears; a call that fails offers nothing either, and the page itself says why when opened by URL. */
+function useAccess(): Access {
+  const [access, setAccess] = useState<Access>(NONE);
   useEffect(() => {
     let live = true;
-    getFileCapabilities().then((c) => live && setAllowed(c.stages.length > 0), () => live && setAllowed(false));
-    return () => { live = false; };
+    const ctl = new AbortController();
+    const set = (key: keyof Access) => (on: boolean) => live && setAccess((a) => ({ ...a, [key]: on }));
+    getFileCapabilities().then((c) => set("files")(c.stages.length > 0), () => set("files")(false));
+    getQueryCapabilities().then((c) => set("queries")(c.stages.some((s) => s.available)), () => set("queries")(false));
+    getMonitoringCapabilities(ctl.signal).then((c) => set("monitoring")(monitoringOffered(c)), () => set("monitoring")(false));
+    return () => { live = false; ctl.abort(); };
   }, []);
-  return allowed;
+  return access;
 }
+
+const offered = (to: string, access: Access) =>
+  to === "/files" ? access.files : to === "/queries" ? access.queries : to === "/monitoring" ? access.monitoring : true;
 
 /** The shared layout: top bar, sidebar navigation, and a slot for the page. */
 export function AppShell({ signOut, children }: { signOut?: string; children: ReactNode }) {
-  const files = useFilesAccess();
+  const access = useAccess();
   return (
     <div className="app">
       <Header signOut={signOut} />
       <nav className="sidebar" aria-label="Primary">
-        {items.filter((i) => i.to !== "/files" || files).map(({ to, label, icon }) => (
+        {items.filter((i) => offered(i.to, access)).map(({ to, label, icon }) => (
           <NavLink key={to} to={to} className="nav-item">
             <img src={icon} alt="" width="16" height="16" loading="lazy" />
             {label}
