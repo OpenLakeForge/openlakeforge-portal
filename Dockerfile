@@ -24,12 +24,19 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=8080 \
     OLF_ROUTES_FILE=/config/routes.json
+# Pick up the Alpine security fixes published since the pinned Node image was built (busybox, openssl,
+# musl, zlib), so a scan of a release does not report packages that already have a fix.
+RUN apk upgrade --no-cache
 WORKDIR /app
 # build/ holds the SSR bundle and the static assets, but react-router-serve (the
 # Express server that runs them) is a runtime dependency, so install the
 # production dependencies only: no Vite, React Router CLI, TypeScript or test tools.
 COPY --from=build /app/package.json /app/package-lock.json ./
-RUN npm ci --omit=dev --no-fund --no-audit
+# The image is only run with node, so after the install it ships neither npm nor npx. The npm bundled in
+# the Node image carries its own copies of tar, cross-spawn, pacote and others; an image scan flags them
+# even though the portal never runs them, and a newer npm still bundles a vulnerable tar.
+RUN npm ci --omit=dev --no-fund --no-audit \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /root/.npm
 COPY --from=build /app/build ./build
 # Runs as nobody with a read-only root filesystem: nothing is written at runtime.
 USER 65534:65534
