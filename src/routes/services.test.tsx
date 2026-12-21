@@ -113,14 +113,57 @@ describe("services page", () => {
   });
 });
 
+/** Answers each capabilities route the shell reads; a route given `null` answers 404, as an API without it would. */
+const stubCapabilities = (caps: { files?: unknown; query?: unknown; monitoring?: unknown }) =>
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    const body = url.includes("file-capabilities") ? caps.files : url.includes("query-capabilities") ? caps.query : url.includes("monitoring-capabilities") ? caps.monitoring : null;
+    return body == null ? new Response(JSON.stringify({ detail: "Not Found" }), { status: 404 }) : new Response(JSON.stringify(body));
+  }));
+const FILES = { stages: [{ stage: "dev", operations: ["list_buckets"] }], max_upload_bytes: 1 };
+const QUERY = { query_available: true, stages: [{ stage: "dev", query: { engine: "trino", available: true, export_formats: ["csv"] } }] };
+const monitoring = (metrics: "available" | "disabled") => ({
+  stages: [{ stage: "dev", operations: ["get_stage_health"], capabilities: [{ name: "dagster", status: "available", reason: "" }, { name: "metrics", status: metrics, reason: "" }] }],
+});
+const labels = async () => {
+  const nav = await screen.findByRole("navigation", { name: "Primary" });
+  await new Promise((r) => setTimeout(r, 20));
+  return within(nav).getAllByRole("link").map((l) => l.textContent);
+};
+
 describe("app shell", () => {
-  it("offers exactly Services, Monitoring and Queries, with the current one marked", async () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("offers every section on a Full deployment, with the current one marked", async () => {
+    stubCapabilities({ files: FILES, query: QUERY, monitoring: monitoring("available") });
     renderAt("/queries", <Queries />);
     const nav = await screen.findByRole("navigation", { name: "Primary" });
-    const links = within(nav).getAllByRole("link");
-    expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([["Services", "/services"], ["Monitoring", "/monitoring"], ["Queries", "/queries"]]);
+    await within(nav).findByRole("link", { name: "Files" });
+    await within(nav).findByRole("link", { name: "Monitoring" });
+    expect(within(nav).getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["Services", "/services"], ["Monitoring", "/monitoring"], ["Queries", "/queries"], ["Files", "/files"],
+    ]);
     expect(within(nav).getByRole("link", { name: "Queries" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Services" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("offers Queries and Files but not Monitoring on Slim, where no metrics backend exists", async () => {
+    stubCapabilities({ files: FILES, query: QUERY, monitoring: monitoring("disabled") });
+    renderAt("/services", <Services stages={[]} />);
+    await screen.findByRole("link", { name: "Files" });
+    expect(await labels()).toEqual(["Services", "Queries", "Files"]);
+  });
+
+  it("keeps only Services when the API offers nothing else", async () => {
+    stubCapabilities({ files: { stages: [], max_upload_bytes: 0 }, query: { query_available: false, stages: [] }, monitoring: { stages: [] } });
+    renderAt("/services", <Services stages={[]} />);
+    expect(await labels()).toEqual(["Services"]);
+  });
+
+  it("keeps only Services when the API cannot be reached", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("offline"))));
+    renderAt("/services", <Services stages={[]} />);
+    expect(await labels()).toEqual(["Services"]);
   });
 
   it("marks Services on /services", async () => {

@@ -70,6 +70,11 @@ new folder, rename and delete really change the listings (they reset when the de
 to see the portal as a viewer, make `GET /api/v1/file-capabilities` return `{"stages": []}` (the
 browser tests do this with `page.route`) and the Files item disappears.
 
+The sidebar offers Services always, and each other section only when its capabilities route says it is usable:
+Files when `file-capabilities` lists a stage, Queries when `query-capabilities` has an available stage, and Monitoring
+when `monitoring-capabilities` lists a stage whose `metrics` source is `available`. A Slim deployment has no metrics
+backend, so it shows Services, Queries and Files. `npm run mock` with `?mock=slim` shows that sidebar.
+
 The Monitoring page (`/monitoring`) first reads `GET /api/v1/monitoring-capabilities`: it offers only the stages
 listed there, and each panel calls its route only when the role has that operation and the stage has its source.
 It then reads `GET /api/v1/stages/{stage}/health`,
