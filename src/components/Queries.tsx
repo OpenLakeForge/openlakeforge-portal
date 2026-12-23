@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ApiError, cancelQuery, exportUrl, getCapabilities, listSchemas, listTables, pollQuery, submitQuery,
-  type Cell, type Column, type Page, type QueryResult, type RunStatus, type StageCapability,
+  ApiError, cancelQuery, exportUrl, getCapabilities, listSchemas, listTables, openQueryPod, pollQuery, submitQuery,
+  type Cell, type Column, type Engine, type Page, type QueryResult, type RunStatus, type StageCapability,
 } from "../lib/query-api";
 import { SqlEditor } from "./SqlEditor";
 
@@ -227,11 +227,13 @@ function Results({ run, schema, cancelling, formats, onMore, paging }: {
 
 type Caps = { state: "loading" } | { state: "ready"; stages: StageCapability[] } | { state: "unavailable" | "expired"; message: string };
 
-function EngineBadge() {
+const ENGINE_NAMES: Record<Engine, string> = { trino: "Trino", duckdb: "DuckDB" };
+
+function EngineBadge({ engine }: { engine: Engine }) {
   return (
     <div className="q-engine">
-      <img className="icon logo" src="/logos/trino.svg" alt="" width="40" height="40" loading="lazy" />
-      <span><strong>Trino</strong><span className="label">Query engine</span></span>
+      <img className="icon logo" src={`/logos/${engine}.svg`} alt="" width="40" height="40" loading="lazy" />
+      <span><strong>{ENGINE_NAMES[engine]}</strong><span className="label">Query engine</span></span>
     </div>
   );
 }
@@ -249,6 +251,17 @@ export function QueryWorkspace() {
   const [note, setNote] = useState("");
   const busy = useRef(false); // set synchronously, so a second submit in the same tick is refused
   const gen = useRef(0); // bumped to abandon an in-flight run's polling
+
+  // The selected stage's engine; unknown (no badge) until capabilities name an available stage.
+  const selected = caps.state === "ready" ? caps.stages.find((s) => s.stage === stage) : undefined;
+  const engine = selected?.engine;
+  // DuckDB has no default schema: the API ignores one, so none is sent or reported.
+  const defaultSchema = engine === "duckdb" ? "" : schema;
+
+  // Start the person's pod ahead of their first query. A failure stays silent: a run reports its own errors.
+  useEffect(() => {
+    if (engine === "duckdb") openQueryPod(stage).catch(() => {});
+  }, [stage, engine]);
 
   useEffect(() => {
     getCapabilities().then(
@@ -295,7 +308,7 @@ export function QueryWorkspace() {
     busy.current = true;
     const mine = ++gen.current;
     const st = stage;
-    const sc = schema; // the context this run belongs to, whatever is selected later
+    const sc = defaultSchema; // the context this run belongs to, whatever is selected later
     setRun({ stage: st, schema: sc, status: "running", columns: [], rows: [], truncated: false });
     try {
       let r = await submitQuery(st, sql, sc || undefined); // "All schemas" sends no default schema
@@ -356,7 +369,7 @@ export function QueryWorkspace() {
   async function format() {
     try {
       const { format: fmt } = await import("sql-formatter"); // only on an explicit click
-      setSql(fmt(sql, { language: "trino" }));
+      setSql(fmt(sql, { language: engine ?? "trino" }));
     } catch {
       setNote("Cannot format this SQL");
     }
@@ -367,7 +380,7 @@ export function QueryWorkspace() {
       <div>
         <h1>Queries</h1>
       </div>
-      <EngineBadge />
+      {engine && <EngineBadge engine={engine} />}
     </div>
   );
 
@@ -386,7 +399,7 @@ export function QueryWorkspace() {
     );
   }
 
-  const formats = caps.stages.find((s) => s.stage === stage)?.export_formats ?? [];
+  const formats = selected?.export_formats ?? [];
   return (
     <>
       {header}
@@ -418,12 +431,15 @@ export function QueryWorkspace() {
               </svg>
             </button>
           </div>
-          <SqlEditor value={sql} onChange={setSql} onRun={submit} />
+          {/* Keyed by engine: the placeholder is set when the editor mounts. */}
+          <SqlEditor key={engine} value={sql} onChange={setSql} onRun={submit}
+            placeholder={`SELECT * FROM ${engine === "duckdb" ? "lake." : ""}schema.table LIMIT 100`} />
           <div className="q-actions">
             <span className="q-hint">
               Ctrl/Cmd + Enter to run · Your permissions apply
               <span id="q-ctx" className="q-ctx">
-                {schema ? `Unqualified tables resolve in ${schema}` : "Qualify tables as schema.table"}
+                {engine === "duckdb" ? `Qualify tables as lake.${schema || "<schema>"}.<table>`
+                  : schema ? `Unqualified tables resolve in ${schema}` : "Qualify tables as schema.table"}
               </span>
             </span>
             {running || cancelling
@@ -433,7 +449,7 @@ export function QueryWorkspace() {
         </section>
         <Explorer key={stage} stage={stage} schema={schema} search={search} onSearch={setSearch} onSchemas={setSchemas} />
       </div>
-      <Results run={run} schema={schema} cancelling={cancelling} formats={formats} onMore={more} paging={paging} />
+      <Results run={run} schema={defaultSchema} cancelling={cancelling} formats={formats} onMore={more} paging={paging} />
     </>
   );
 }

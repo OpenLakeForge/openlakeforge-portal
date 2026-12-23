@@ -109,6 +109,26 @@ test("Ctrl/Cmd+Enter runs the query", async ({ page }) => {
   await expect(results(page).getByRole("columnheader", { name: /_col0/ })).toBeVisible();
 });
 
+test("on DuckDB: its badge, the pod opened, and lake.schema.table names", async ({ page }) => {
+  const pods: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && r.url().endsWith("/queries/pod") && pods.push(r.url()));
+  await shoot(page, "queries-duckdb", async () => {
+    await page.goto("/queries?mock=duckdb");
+    await expect(schema(page, "bronze")).toBeVisible();
+    await expect(page.locator(".q-engine")).toContainText("DuckDB");
+    await expect(page.locator(".q-engine img")).toHaveJSProperty("complete", true);
+    await expect(page.locator(".cm-placeholder")).toHaveText("SELECT * FROM lake.schema.table LIMIT 100");
+    await page.getByRole("combobox", { name: "Schema" }).selectOption("silver");
+    await expect(page.locator("#q-ctx")).toHaveText("Qualify tables as lake.silver.<table>");
+    await run(page, "SELECT * FROM lake.silver.orders");
+    await expect(page.getByRole("status").filter({ hasText: "COMPLETED" })).toBeVisible();
+    await expect(page.getByText("Trino")).toHaveCount(0);
+  });
+  expect(pods.length).toBeGreaterThan(0);
+  await run(page, "SELECT * FROM orders");
+  await expect(alert(page)).toContainText("Table with name orders does not exist");
+});
+
 test("screenshots: queries with a result", async ({ page }) => {
   await shoot(page, "queries", async () => {
     await open(page);
