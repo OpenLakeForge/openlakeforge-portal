@@ -8,7 +8,8 @@
 
 const BASE = "/api/v1";
 
-export type StageCapability = { stage: string; engine: "trino"; available: boolean; export_formats: string[] };
+export type Engine = "trino" | "duckdb";
+export type StageCapability = { stage: string; engine: Engine; available: boolean; export_formats: string[] };
 export type Page<T> = { items: T[]; next_cursor: string | null };
 export type Column = { name: string; type: string };
 export type Cell = string | number | boolean | null | object;
@@ -38,9 +39,11 @@ function explain(status: number, detail?: string): string {
   // 403 is a denied grant or a write statement; the detail says which, so it stands alone.
   if (status === 403) return detail || "Access denied.";
   if (status === 404) return `Not found.${more}`;
-  // 400 carries Trino's own message about the SQL, which is the feedback the user ran it for.
+  // 400 carries the engine's own message about the SQL, which is the feedback the user ran it for.
   if (status === 400) return detail || "The query was rejected.";
-  if (status === 409 || status === 422) return `The query was rejected.${more}`;
+  // Only DuckDB answers 409 on a query (still running, pages out of order), in a sentence that stands alone.
+  if (status === 409) return detail || "The query was rejected.";
+  if (status === 422) return `The query was rejected.${more}`;
   if (status === 413) return "The result is too large to export.";
   if (status === 503) return `Query execution is unavailable.${more}`;
   if (status === 502) return "The query engine is unreachable. Try again shortly.";
@@ -77,7 +80,7 @@ const qs = (params: Record<string, string | undefined>) => {
 export const getCapabilities = async () => {
   const c = await request<{
     query_available: boolean;
-    stages: { stage: string; query: { engine: "trino"; available: boolean; export_formats: string[] } }[];
+    stages: { stage: string; query: { engine: Engine; available: boolean; export_formats: string[] } }[];
   }>("/query-capabilities");
   // query_available false is the same as an older API without the endpoint: unavailable.
   if (!c.query_available) throw new ApiError(404, explain(404));
@@ -97,6 +100,10 @@ export const listTables = async (stage: string, schema: string, q: string, curso
   );
   return { items: p.tables, next_cursor: p.next_cursor };
 };
+
+/** DuckDB only (404 on a Trino stage): starts the person's pod ahead of their first query. Repeating it is harmless. */
+export const openQueryPod = (stage: string) =>
+  request<{ state: "ready" | "starting" }>(`/stages/${seg(stage)}/queries/pod`, { method: "POST" });
 
 // The API rejects unknown fields (422), so `schema` is in the body only when one is chosen. Polling,
 // cancel and export need no schema: the signed query id carries it.

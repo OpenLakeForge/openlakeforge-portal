@@ -5,7 +5,7 @@ import { keymap, placeholder } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
 import { basicSetup, EditorView } from "codemirror";
 
-export function mountEditor(parent: HTMLElement, opts: { doc: string; onChange(text: string): void; onRun(): void }) {
+export function mountEditor(parent: HTMLElement, opts: { doc: string; placeholder: string; onChange(text: string): void; onRun(): void }) {
   const view = new EditorView({
     parent,
     doc: opts.doc,
@@ -15,7 +15,7 @@ export function mountEditor(parent: HTMLElement, opts: { doc: string; onChange(t
       basicSetup,
       sql(),
       syntaxHighlighting(classHighlighter), // static tok-* classes, coloured by the tokens in queries.css
-      placeholder("SELECT * FROM schema.table LIMIT 100"),
+      placeholder(opts.placeholder),
       EditorView.contentAttributes.of({ "aria-label": "SQL query" }),
       EditorView.updateListener.of((u) => u.docChanged && opts.onChange(u.state.doc.toString())),
     ],

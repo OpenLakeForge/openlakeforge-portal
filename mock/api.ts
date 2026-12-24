@@ -2,6 +2,7 @@
 // /api/v1 contract of platform-api (discovery.py, queries.py). Dev only: vite.config.ts mounts it when
 // OLF_MOCK_API=1 (loaded with ssrLoadModule, never imported), and nothing under src/ imports it, so it can never reach build/.
 // Special SQL (see README): syntax_error, slow, big, and write keywords.
+// `?mock=duckdb` on the page makes every stage a DuckDB one: the pod route, and tables only as lake.schema.table.
 // Health (#1127): prod needs attention (a failed pipeline, a stale log spool), dev cannot read Dagster (unknown).
 // Monitoring capabilities (#1259) decide what the page calls; `?mock=<scenario>` on the page (read from the Referer)
 // picks another role or state, see MONITORING_SCENARIOS and the README.
@@ -56,6 +57,13 @@ const SLOW_POLLS = 5;
 
 class HttpError extends Error {
   constructor(readonly status: number, readonly detail: unknown) { super(String(detail)); }
+}
+
+/** DuckDB has no default schema (a sent one is ignored) and names the catalog: `lake.schema.table`. */
+function unqualify(sql: string): string {
+  const bare = /\bfrom\s+(?!lake\.\w+\.\w+)([\w."]+)/i.exec(sql);
+  if (bare) throw new HttpError(400, `Catalog Error: Table with name ${bare[1]} does not exist!`);
+  return sql.replace(/\bfrom\s+lake\./i, "FROM ");
 }
 
 function plan(stage: string, sql: string, schema?: string): { columns: string[][]; rows: Row[] } {
@@ -131,8 +139,10 @@ async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
 async function route(req: IncomingMessage, url: URL): Promise<{ status?: number; json?: unknown; raw?: [string, string, string] }> {
   const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
   const method = req.method ?? "GET";
+  const duckdb = mockOf(req) === "duckdb";
   if (parts[0] === "query-capabilities" && method === "GET") {
-    return { json: { query_available: true, stages: STAGES.map((stage) => ({ stage, query: { engine: "trino", available: true, export_formats: ["csv", "json"] } })) } };
+    const engine = duckdb ? "duckdb" : "trino";
+    return { json: { query_available: true, stages: STAGES.map((stage) => ({ stage, query: { engine, available: true, export_formats: ["csv", "json"] } })) } };
   }
   if (parts[0] === "monitoring-capabilities" && method === "GET") return { json: monitoringCapabilities(scenarioOf(req)) };
   if (parts[0] === "platform" && parts[1] === "metrics" && parts[2] && method === "GET") return platformMetric(scenarioOf(req), parts[2], url);
@@ -158,6 +168,10 @@ async function route(req: IncomingMessage, url: URL): Promise<{ status?: number;
     }
   }
   if (parts[2] === "queries") {
+    if (parts[3] === "pod" && method === "POST") {
+      if (!duckdb) throw new HttpError(404, "Not Found");
+      return { json: { state: "ready" } };
+    }
     if (parts.length === 3 && method === "POST") {
       const b = await body(req);
       const extra = Object.keys(b).filter((k) => k !== "sql" && k !== "schema");
@@ -166,7 +180,7 @@ async function route(req: IncomingMessage, url: URL): Promise<{ status?: number;
       }
       const sql = b.sql.trim().replace(/;$/, "").trim();
       if (!sql) throw new HttpError(400, "the statement is empty");
-      const { columns, rows } = plan(stage, sql, b.schema as string | undefined);
+      const { columns, rows } = duckdb ? plan(stage, unqualify(sql)) : plan(stage, sql, b.schema as string | undefined);
       const id = randomUUID();
       const q: Query = { stage, sql, columns, rows, sent: 0, polls: 0, cancelled: false };
       queries.set(id, q);
@@ -342,9 +356,11 @@ async function filesRoute(req: IncomingMessage, url: URL, parts: string[]): Prom
  * `unfinished`: PROD's web_events' latest run failed before its quality checks finished (see qualityHealth). */
 const MONITORING_SCENARIOS = ["no-access", "limited", "unauthorized", "not-provided", "unknown", "unavailable", "stale", "empty", "admin", "slim", "healthy", "unfinished"] as const;
 type Scenario = (typeof MONITORING_SCENARIOS)[number] | undefined;
+function mockOf(req: IncomingMessage): string | null {
+  try { return new URL(req.headers.referer ?? "").searchParams.get("mock"); } catch { return null; /* no referer */ }
+}
 function scenarioOf(req: IncomingMessage): Scenario {
-  let asked: string | null = null;
-  try { asked = new URL(req.headers.referer ?? "").searchParams.get("mock"); } catch { /* no referer */ }
+  const asked = mockOf(req);
   return MONITORING_SCENARIOS.find((s) => s === asked);
 }
 

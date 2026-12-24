@@ -55,6 +55,9 @@ never contain it. These words in the SQL pick a behaviour:
 | `slow` | The query stays running for five polls, so Cancel can be tried. |
 | `big` | A result returned in pages of 100 rows while running, cut at 250 rows and marked truncated. |
 
+`/queries?mock=duckdb` makes every stage a DuckDB one: writing SQL starts the person's pod, no default schema is sent, and
+a table resolves only as `lake.schema.table` (`SELECT * FROM lake.silver.orders`); an unqualified one is a 400.
+
 Export (CSV, JSON), cancel and the schema and table search all work. The
 browser tests in `e2e/` (Playwright) run against this mock: `npm run test:ui`.
 They save full-page screenshots of `/services`, `/queries`, `/files`, `/monitoring`, `/monitoring/metrics`, `/monitoring/prod/runs`, `/monitoring/dev/logs` and a failed run (dark, light and
@@ -320,7 +323,7 @@ src/
   styles/global.css        page-level layout
   styles/portal.css        component styles
 public/
-  logos/                   service logos (Dagster, Superset, Trino, OpenMetadata, GitHub)
+  logos/                   service logos (Dagster, Superset, Trino, DuckDB, OpenMetadata, GitHub)
   brand/                   OpenLakeForge mark and the ripple / bathymetry motifs
 Dockerfile                 the release image (node:22-alpine + build/)
 .github/workflows/         ci.yml on every change, release.yml on v* tags
@@ -349,6 +352,9 @@ The service logos are copied from OpenLakeForge's
 `docs/architecture/diagrams/src/overview/logos.json`, which records where each
 one comes from (the projects' own repositories or the CNCF artwork). They
 belong to their respective projects and are used here only to identify them.
+
+The DuckDB mark (`public/logos/duckdb.svg`) is `images/designmanual/DuckDB_icon-darkmode.svg` from
+[duckdb/duckdb-web](https://github.com/duckdb/duckdb-web), unchanged: its yellow disc reads on both themes.
 
 ## License
 

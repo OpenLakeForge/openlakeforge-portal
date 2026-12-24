@@ -332,6 +332,85 @@ describe("running", () => {
   });
 });
 
+describe("on DuckDB", () => {
+  const duck = {
+    ...base,
+    "GET /api/v1/query-capabilities": {
+      body: { query_available: true, stages: caps.stages.map((s) => ({ ...s, query: { ...s.query, engine: "duckdb" } })) },
+    },
+    "GET /api/v1/stages/uat/schemas": { body: { schemas: ["gold"], next_cursor: null } },
+    "POST /api/v1/stages/dev/queries/pod": { status: 202, body: { state: "starting" } },
+    "POST /api/v1/stages/dev/queries": { body: done() },
+  };
+  const podsOf = (calls: ReturnType<typeof api>) => calls.filter((c) => c.url.pathname.endsWith("/queries/pod")).map((c) => c.url.pathname);
+
+  it("shows the DuckDB badge and never Trino", async () => {
+    api(duck);
+    await ready();
+    expect(screen.getByText("DuckDB")).toBeInTheDocument();
+    expect(document.querySelector(".q-engine img")).toHaveAttribute("src", "/logos/duckdb.svg");
+    expect(document.body.textContent).not.toMatch(/trino/i);
+  });
+
+  it("shows no badge while the engine is not known", async () => {
+    api({ "GET /api/v1/query-capabilities": new Promise(() => {}) });
+    render(<QueryWorkspace />);
+    expect(screen.getByText("Checking the query engine…")).toBeInTheDocument();
+    expect(document.querySelector(".q-engine")).toBeNull();
+  });
+
+  it("opens the pod when SQL is first written, not on a visit, and again on a stage change", async () => {
+    const calls = api(duck);
+    await ready();
+    await choose("bronze"); // looking around
+    expect(podsOf(calls)).toEqual([]);
+    await type("s");
+    await type("select 1");
+    expect(podsOf(calls)).toEqual(["/api/v1/stages/dev/queries/pod"]); // the SQL stays on a stage change
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: /stage/i }), "uat");
+    expect(podsOf(calls)).toEqual(["/api/v1/stages/dev/queries/pod", "/api/v1/stages/uat/queries/pod"]);
+  });
+
+  it("opens no pod on Trino", async () => {
+    const calls = api(base);
+    await ready();
+    await type("select 1");
+    expect(screen.getByText("Trino")).toBeInTheDocument();
+    expect(podsOf(calls)).toEqual([]);
+  });
+
+  it("shows nothing when opening the pod fails", async () => {
+    const calls = api({ ...duck, "POST /api/v1/stages/dev/queries/pod": { status: 503, body: { detail: "no pod" } } });
+    await ready();
+    await type("select 1");
+    expect(podsOf(calls)).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows the busy sentence alone", async () => {
+    api({ ...duck, "POST /api/v1/stages/dev/queries": { status: 409, body: { detail: "a query is still running; cancel it or wait" } } });
+    await ready();
+    await type("select 1");
+    await run();
+    expect((await screen.findByRole("alert")).textContent).toBe("a query is still running; cancel it or wait");
+  });
+
+  it("sends no schema and asks for lake.schema.table", async () => {
+    const calls = api(duck);
+    await ready();
+    expect(screen.getByText("Qualify tables as lake.<schema>.<table>")).toBeInTheDocument();
+    await choose("bronze");
+    expect(screen.getByText("Qualify tables as lake.bronze.<table>")).toBeInTheDocument();
+    await type("select 1");
+    await run();
+    await screen.findByRole("table");
+    const post = calls.find((c) => c.method === "POST" && c.url.pathname.endsWith("/queries"))!;
+    expect(JSON.parse(post.init.body as string)).toEqual({ sql: "select 1" });
+    await choose("silver");
+    expect(screen.queryByText(/ran with/)).toBeNull();
+  });
+});
+
 describe("editor actions", () => {
   it("copies the SQL and confirms it", async () => {
     api(base);

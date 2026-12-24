@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 
-type Props = { value: string; onChange(text: string): void; onRun(): void };
+type Props = { value: string; placeholder: string; onChange(text: string): void; onRun(): void };
 
-/** The CodeMirror editor, mounted in the browser after hydration. */
-export function SqlEditor({ value, onChange, onRun }: Props) {
+/** The CodeMirror editor, mounted in the browser after hydration. `placeholder` is read once, at mount. */
+export function SqlEditor({ value, placeholder, onChange, onRun }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const handle = useRef<{ set(text: string): void; destroy(): void }>(undefined);
   const latest = useRef({ value, onChange, onRun });
@@ -15,6 +15,7 @@ export function SqlEditor({ value, onChange, onRun }: Props) {
       if (dead || !host.current) return;
       handle.current = mountEditor(host.current, {
         doc: latest.current.value,
+        placeholder,
         onChange: (t) => latest.current.onChange(t),
         onRun: () => latest.current.onRun(),
       });
