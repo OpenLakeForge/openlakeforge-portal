@@ -55,7 +55,7 @@ never contain it. These words in the SQL pick a behaviour:
 | `slow` | The query stays running for five polls, so Cancel can be tried. |
 | `big` | A result returned in pages of 100 rows while running, cut at 250 rows and marked truncated. |
 
-`/queries?mock=duckdb` makes every stage a DuckDB one: the page opens the person's pod, sends no default schema, and
+`/queries?mock=duckdb` makes every stage a DuckDB one: writing SQL starts the person's pod, no default schema is sent, and
 a table resolves only as `lake.schema.table` (`SELECT * FROM lake.silver.orders`); an unqualified one is a 400.
 
 Export (CSV, JSON), cancel and the schema and table search all work. The

@@ -359,11 +359,14 @@ describe("on DuckDB", () => {
     expect(document.querySelector(".q-engine")).toBeNull();
   });
 
-  it("opens the pod once, and again on a stage change", async () => {
+  it("opens the pod when SQL is first written, not on a visit, and again on a stage change", async () => {
     const calls = api(duck);
     await ready();
-    await choose("bronze"); // another render on the same stage
-    expect(podsOf(calls)).toEqual(["/api/v1/stages/dev/queries/pod"]);
+    await choose("bronze"); // looking around
+    expect(podsOf(calls)).toEqual([]);
+    await type("s");
+    await type("select 1");
+    expect(podsOf(calls)).toEqual(["/api/v1/stages/dev/queries/pod"]); // the SQL stays on a stage change
     await userEvent.selectOptions(screen.getByRole("combobox", { name: /stage/i }), "uat");
     expect(podsOf(calls)).toEqual(["/api/v1/stages/dev/queries/pod", "/api/v1/stages/uat/queries/pod"]);
   });
@@ -371,7 +374,7 @@ describe("on DuckDB", () => {
   it("opens no pod on Trino", async () => {
     const calls = api(base);
     await ready();
-    await screen.findByRole("button", { name: /bronze/ });
+    await type("select 1");
     expect(screen.getByText("Trino")).toBeInTheDocument();
     expect(podsOf(calls)).toEqual([]);
   });
@@ -379,7 +382,7 @@ describe("on DuckDB", () => {
   it("shows nothing when opening the pod fails", async () => {
     const calls = api({ ...duck, "POST /api/v1/stages/dev/queries/pod": { status: 503, body: { detail: "no pod" } } });
     await ready();
-    await screen.findByRole("button", { name: /bronze/ });
+    await type("select 1");
     expect(podsOf(calls)).toHaveLength(1);
     expect(screen.queryByRole("alert")).toBeNull();
   });

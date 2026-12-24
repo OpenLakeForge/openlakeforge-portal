@@ -258,10 +258,12 @@ export function QueryWorkspace() {
   // DuckDB has no default schema: the API ignores one, so none is sent or reported.
   const defaultSchema = engine === "duckdb" ? "" : schema;
 
-  // Start the person's pod ahead of their first query. A failure stays silent: a run reports its own errors.
+  // Start the person's pod once they begin to write SQL, not on a visit that only looks around. A failure stays
+  // silent: a run reports its own errors.
+  const writing = !!sql.trim();
   useEffect(() => {
-    if (engine === "duckdb") openQueryPod(stage).catch(() => {});
-  }, [stage, engine]);
+    if (engine === "duckdb" && writing) openQueryPod(stage).catch(() => {});
+  }, [stage, engine, writing]);
 
   useEffect(() => {
     getCapabilities().then(

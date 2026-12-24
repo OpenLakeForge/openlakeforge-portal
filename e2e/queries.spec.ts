@@ -120,11 +120,12 @@ test("on DuckDB: its badge, the pod opened, and lake.schema.table names", async 
     await expect(page.locator(".cm-placeholder")).toHaveText("SELECT * FROM lake.schema.table LIMIT 100");
     await page.getByRole("combobox", { name: "Schema" }).selectOption("silver");
     await expect(page.locator("#q-ctx")).toHaveText("Qualify tables as lake.silver.<table>");
+    expect(pods.splice(0)).toHaveLength(0); // looking around starts no pod
     await run(page, "SELECT * FROM lake.silver.orders");
     await expect(page.getByRole("status").filter({ hasText: "COMPLETED" })).toBeVisible();
     await expect(page.getByText("Trino")).toHaveCount(0);
+    expect(pods.splice(0)).toHaveLength(1);
   });
-  expect(pods.length).toBeGreaterThan(0);
   await run(page, "SELECT * FROM orders");
   await expect(alert(page)).toContainText("Table with name orders does not exist");
 });
