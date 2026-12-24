@@ -116,7 +116,7 @@ test("on DuckDB: its badge, the pod opened, and lake.schema.table names", async 
     await page.goto("/queries?mock=duckdb");
     await expect(schema(page, "bronze")).toBeVisible();
     await expect(page.locator(".q-engine")).toContainText("DuckDB");
-    await expect(page.locator(".q-engine img")).toHaveJSProperty("complete", true);
+    await expect.poll(() => page.locator(".q-engine img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0); // a broken image has none
     await expect(page.locator(".cm-placeholder")).toHaveText("SELECT * FROM lake.schema.table LIMIT 100");
     await page.getByRole("combobox", { name: "Schema" }).selectOption("silver");
     await expect(page.locator("#q-ctx")).toHaveText("Qualify tables as lake.silver.<table>");
