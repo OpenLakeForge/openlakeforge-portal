@@ -283,6 +283,22 @@ describe("running", () => {
     expect(screen.getByRole("button", { name: /run/i })).toBeEnabled();
   });
 
+  it("offers no more rows once a query with rows is cancelled", async () => {
+    api({
+      ...base,
+      "POST /api/v1/stages/dev/queries": { body: done({ id: "q9", status: "running", rows: [["a", "x"]], row_count: 1, next_cursor: "c2" }) },
+      "DELETE /api/v1/stages/dev/queries/q9": { body: done({ id: "q9", status: "cancelled", rows: [], next_cursor: null }) },
+    });
+    await ready();
+    await type("select 1");
+    await run();
+    expect(await screen.findByRole("button", { name: /load more rows/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(await screen.findByText(/CANCELLED/)).toBeInTheDocument();
+    expect(screen.getByText("a")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /load more rows/i })).toBeNull();
+  });
+
   it("cancels a running query", async () => {
     const calls = api({
       ...base,
