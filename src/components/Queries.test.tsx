@@ -286,14 +286,19 @@ describe("running", () => {
   it("cancels a running query", async () => {
     const calls = api({
       ...base,
-      "POST /api/v1/stages/dev/queries": { body: { id: "q9", status: "running", columns: [], rows: [], truncated: false, row_count: 0, elapsed_ms: 0 } },
+      "POST /api/v1/stages/dev/queries": { body: { id: "q9", status: "running", columns: [], rows: [], truncated: false, row_count: 0, elapsed_ms: 0, next_cursor: "c1" } },
       "DELETE /api/v1/stages/dev/queries/q9": { body: { id: "q9", status: "cancelled", columns: [], rows: [], truncated: false, row_count: 0, elapsed_ms: 5, next_cursor: null } },
     });
     await ready();
     await type("select 1");
     await run();
-    await userEvent.click(await screen.findByRole("button", { name: /cancel/i }));
+    const cancel = await screen.findByRole("button", { name: /cancel/i });
+    const more = () => screen.queryByRole("button", { name: /load more rows/i });
+    await waitFor(() => expect(screen.getByText(/0 ms/)).toBeInTheDocument()); // the first response is shown
+    expect(more()).toBeNull();
+    await userEvent.click(cancel);
     expect(await screen.findByText(/CANCELLED/)).toBeInTheDocument();
+    expect(more()).toBeNull();
     expect(calls.some((c) => c.method === "DELETE" && c.url.pathname.endsWith("/q9"))).toBe(true);
     expect(screen.getByRole("button", { name: /run/i })).toBeEnabled();
   });

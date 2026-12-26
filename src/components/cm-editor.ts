@@ -13,6 +13,7 @@ export function mountEditor(parent: HTMLElement, opts: { doc: string; placeholde
       // First, so it wins over the default keymap's Mod-Enter (insert blank line).
       keymap.of([{ key: "Mod-Enter", run: () => (opts.onRun(), true) }]),
       basicSetup,
+      EditorView.darkTheme.of(true), // the code area is dark in both themes; without it the suggestions get light colours
       sql(),
       syntaxHighlighting(classHighlighter), // static tok-* classes, coloured by the tokens in queries.css
       placeholder(opts.placeholder),

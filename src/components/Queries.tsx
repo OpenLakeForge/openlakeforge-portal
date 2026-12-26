@@ -181,6 +181,7 @@ function Results({ run, schema, cancelling, formats, onMore, paging }: {
   const chosen = formats.includes(format) ? format : formats[0];
   const canExport = !!run && run.status === "succeeded" && !!run.id && !!chosen;
   const label = cancelling ? "CANCELLING" : run ? STATUS[run.status] : "";
+  const next = run?.rows.length && run.status !== "cancelled" ? run.next : null; // nothing to add to without rows, nothing left after a cancel
   const tone = run?.status === "succeeded" ? "ok" : run && !active(run.status) ? "bad" : "busy";
   return (
     <section className="q-card" aria-labelledby="q-results-h">
@@ -213,10 +214,10 @@ function Results({ run, schema, cancelling, formats, onMore, paging }: {
       {run?.error && <p className="q-note q-warn q-pad" role="alert">{run.error}</p>}
       {run && run.columns.length > 0 && <ResultTable run={run} />}
       {run?.status === "succeeded" && run.rows.length === 0 && !run.error && <p className="q-note q-pad">The query returned no rows.</p>}
-      {run && (run.truncated || run.next) && (
+      {run && (run.truncated || next) && (
         <p className="q-foot">
           {run.truncated && "Truncated: the server returned only part of the result. "}
-          {run.next && <button type="button" className="q-link" onClick={onMore} disabled={paging}>Load more rows</button>}
+          {next && <button type="button" className="q-link" onClick={onMore} disabled={paging}>Load more rows</button>}
         </p>
       )}
     </section>
