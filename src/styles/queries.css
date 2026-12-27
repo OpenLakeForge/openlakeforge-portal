@@ -76,7 +76,7 @@
   height: 2.25rem; padding: 0 var(--olf-space-4); border: 0; border-radius: var(--olf-radius-md);
   background: var(--olf-accent); color: var(--olf-accent-text); font: 600 0.8125rem var(--olf-font-body);
 }
-.q-run:hover:not(:disabled) { background: var(--olf-accent-hover); }
+.q-run:not(.q-cancel):hover:not(:disabled) { background: var(--olf-accent-hover); }
 .q-run.q-cancel { background: transparent; color: var(--olf-danger); border: 1px solid var(--olf-danger); }
 
 .q-explorer { max-height: 27.5rem; }

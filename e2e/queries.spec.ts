@@ -76,9 +76,18 @@ test("a slow query can be cancelled", async ({ page }) => {
   await open(page);
   await run(page, "SELECT * FROM silver.orders -- slow");
   await expect(page.getByRole("status").filter({ hasText: "RUNNING" })).toBeVisible();
-  await page.getByRole("button", { name: "■ Cancel" }).click();
+  const cancel = page.getByRole("button", { name: "■ Cancel" });
+  await cancel.hover();
+  await expect(cancel).toHaveCSS("background-color", "rgba(0, 0, 0, 0)"); // not the Run button's hover colour
+  await cancel.click();
   await expect(page.getByRole("status").filter({ hasText: "CANCELLED" })).toBeVisible();
   await expect(page.getByRole("button", { name: "▶ RUN" })).toBeVisible();
+});
+
+test("the suggestions use the editor's dark colours", async ({ page }) => {
+  await open(page);
+  await page.locator(".cm-content").pressSequentially("select b");
+  await expect(page.locator(".cm-tooltip-autocomplete")).toHaveCSS("background-color", "rgb(51, 51, 56)");
 });
 
 test("a big result is paged in and ends truncated", async ({ page }) => {
