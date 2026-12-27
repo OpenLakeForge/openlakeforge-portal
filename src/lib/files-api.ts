@@ -12,7 +12,9 @@ export type FileOperation =
   | "list_buckets" | "list_objects" | "download_object" | "upload_object"
   | "create_folder" | "rename_object" | "delete_objects";
 export type FileStage = { stage: string; operations: FileOperation[] };
-export type FileCapabilities = { stages: FileStage[]; maxUploadBytes: number };
+/** Which store is behind the buckets. A value added later, or none (an older API), is an unnamed object store here. */
+export type ObjectStore = "seaweedfs" | "s3_compatible" | "scaleway" | "ovhcloud" | "aws";
+export type FileCapabilities = { stages: FileStage[]; maxUploadBytes: number; objectStore: string | null };
 export type Bucket = { name: string; created_at: string | null };
 export type Folder = { prefix: string };
 export type FileObject = { key: string; size: number; last_modified: string };
@@ -63,8 +65,8 @@ const qs = (params: Record<string, string | undefined>) => {
 const bucketPath = (stage: string, bucket: string) => `/stages/${seg(stage)}/buckets/${seg(bucket)}`;
 
 export const getFileCapabilities = async (): Promise<FileCapabilities> => {
-  const c = await request<{ stages?: FileStage[]; max_upload_bytes?: number }>("/file-capabilities");
-  return { stages: c.stages ?? [], maxUploadBytes: c.max_upload_bytes ?? 0 };
+  const c = await request<{ stages?: FileStage[]; max_upload_bytes?: number; object_store?: string | null }>("/file-capabilities");
+  return { stages: c.stages ?? [], maxUploadBytes: c.max_upload_bytes ?? 0, objectStore: c.object_store ?? null };
 };
 
 export const listBuckets = async (stage: string): Promise<Bucket[]> =>

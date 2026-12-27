@@ -69,7 +69,8 @@ The Files page (`/files`) is served by the same mock: stage `dev` only, buckets
 `openlakeforge-dev-bronze`, `-silver` and `-gold`, with an in-memory object store, so upload,
 new folder, rename and delete really change the listings (they reset when the dev server restarts).
 `bronze/raw/orders/` has three day folders and three files, `silver/events/` has 120 files
-(to try "Load more"), and `gold` is empty. Uploads are limited to 5 MiB. The mock has no roles:
+(to try "Load more"), and `gold` is empty. The page names the object store `file-capabilities` reports, SeaweedFS
+here; `?mock=scaleway`, `ovhcloud`, `aws` or `s3_compatible` shows another. Uploads are limited to 5 MiB. The mock has no roles:
 to see the portal as a viewer, make `GET /api/v1/file-capabilities` return `{"stages": []}` (the
 browser tests do this with `page.route`) and the Files item disappears.
 
@@ -323,7 +324,7 @@ src/
   styles/global.css        page-level layout
   styles/portal.css        component styles
 public/
-  logos/                   service logos (Dagster, Superset, Trino, DuckDB, OpenMetadata, GitHub)
+  logos/                   service logos (Dagster, Superset, Trino, DuckDB, OpenMetadata, GitHub) and object stores
   brand/                   OpenLakeForge mark and the ripple / bathymetry motifs
 Dockerfile                 the release image (node:22-alpine + build/)
 .github/workflows/         ci.yml on every change, release.yml on v* tags
@@ -355,6 +356,10 @@ belong to their respective projects and are used here only to identify them.
 
 The DuckDB mark (`public/logos/duckdb.svg`) is `images/designmanual/DuckDB_icon-darkmode.svg` from
 [duckdb/duckdb-web](https://github.com/duckdb/duckdb-web), unchanged: its yellow disc reads on both themes.
+
+`scaleway.svg` and `ovhcloud.svg` are from [Simple Icons](https://github.com/simple-icons/simple-icons) 15.22.0 (CC0), with
+the brand colour as fill. `s3.png` comes from the `logos.json` above. `object-storage.svg` is Lucide's `database` outline,
+for a store no logo identifies.
 
 ## License
 

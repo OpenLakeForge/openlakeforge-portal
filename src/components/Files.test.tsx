@@ -86,6 +86,33 @@ describe("access", () => {
   });
 });
 
+describe("object store badge", () => {
+  const badge = () => document.querySelector(".q-engine");
+
+  it.each([
+    ["seaweedfs", "SeaweedFS", "/logos/seaweedfs.png"],
+    ["scaleway", "Scaleway", "/logos/scaleway.svg"],
+    ["ovhcloud", "OVHcloud", "/logos/ovhcloud.svg"],
+    ["aws", "Amazon S3", "/logos/s3.png"],
+    ["s3_compatible", "S3 bucket", "/logos/object-storage.svg"],
+    ["a_later_store", "S3 bucket", "/logos/object-storage.svg"],
+    [undefined, "S3 bucket", "/logos/object-storage.svg"], // an API from before the field
+  ])("shows %s as %s", async (object_store, name, logo) => {
+    api({ ...base, "GET /api/v1/file-capabilities": { body: { ...caps(), object_store } } });
+    open();
+    expect(await screen.findByText(name)).toBeInTheDocument();
+    expect(badge()!.querySelector("img")).toHaveAttribute("src", logo);
+  });
+
+  it("names no store before the API answers, nor when it fails", async () => {
+    api({ "GET /api/v1/file-capabilities": { status: 503, body: { detail: "Down." } } });
+    open();
+    expect(badge()).toBeNull();
+    expect(await screen.findByText("Down.")).toBeInTheDocument();
+    expect(badge()).toBeNull();
+  });
+});
+
 describe("buckets", () => {
   it("lists name and created date, filters client-side and opens a bucket", async () => {
     api(base);

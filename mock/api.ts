@@ -147,7 +147,7 @@ async function route(req: IncomingMessage, url: URL): Promise<{ status?: number;
   if (parts[0] === "monitoring-capabilities" && method === "GET") return { json: monitoringCapabilities(scenarioOf(req)) };
   if (parts[0] === "platform" && parts[1] === "metrics" && parts[2] && method === "GET") return platformMetric(scenarioOf(req), parts[2], url);
   if (parts[0] === "file-capabilities" && method === "GET") {
-    return { json: { stages: [{ stage: "dev", operations: FILE_OPS }], max_upload_bytes: MAX_UPLOAD } };
+    return { json: { stages: [{ stage: "dev", operations: FILE_OPS }], max_upload_bytes: MAX_UPLOAD, object_store: storeOf(req) } };
   }
   if (parts[0] !== "stages" || !parts[1]) throw new HttpError(404, "Not Found");
   const stage = parts[1];
@@ -359,6 +359,9 @@ type Scenario = (typeof MONITORING_SCENARIOS)[number] | undefined;
 function mockOf(req: IncomingMessage): string | null {
   try { return new URL(req.headers.referer ?? "").searchParams.get("mock"); } catch { return null; /* no referer */ }
 }
+/** `?mock=scaleway` (or another store) on the page: the object store the Files page names. */
+const STORES = ["seaweedfs", "s3_compatible", "scaleway", "ovhcloud", "aws"];
+const storeOf = (req: IncomingMessage) => STORES.find((s) => s === mockOf(req)) ?? "seaweedfs";
 function scenarioOf(req: IncomingMessage): Scenario {
   const asked = mockOf(req);
   return MONITORING_SCENARIOS.find((s) => s === asked);

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import {
   ApiError, baseName, createFolder, deleteObjects, downloadUrl, getFileCapabilities, listBuckets, listObjects, messageOf, parentPrefix,
   renameObject, formatTime,
-  type Bucket, type FileCapabilities, type FileOperation, type FileObject, type Folder,
+  type Bucket, type FileCapabilities, type FileOperation, type FileObject, type Folder, type ObjectStore,
 } from "../lib/files-api";
 import { DeleteDialog, itemOf, NewFolderDialog, RenameDialog, UploadDialog, type Item } from "./FilesDialogs";
 import { Icon } from "./FilesIcons";
@@ -39,17 +39,34 @@ const url = (p: { stage: string; bucket?: string; prefix?: string }) => {
 type Caps = { state: "loading" } | { state: "ready"; caps: FileCapabilities } | { state: "error"; message: string; expired: boolean };
 type Buckets = { status: "loading" | "ok" | "error"; items: Bucket[]; error?: string };
 
-function Header() {
+const UNNAMED_STORE = { name: "S3 bucket", logo: "/logos/object-storage.svg" };
+const STORES: Record<ObjectStore, { name: string; logo: string }> = {
+  seaweedfs: { name: "SeaweedFS", logo: "/logos/seaweedfs.png" },
+  scaleway: { name: "Scaleway", logo: "/logos/scaleway.svg" },
+  ovhcloud: { name: "OVHcloud", logo: "/logos/ovhcloud.svg" },
+  aws: { name: "Amazon S3", logo: "/logos/s3.png" },
+  s3_compatible: UNNAMED_STORE,
+};
+
+function StoreBadge({ store }: { store: string | null }) {
+  const { name, logo } = STORES[store as ObjectStore] ?? UNNAMED_STORE;
+  return (
+    <div className="q-engine">
+      <img className="icon logo" src={logo} alt="" width="40" height="40" loading="lazy" />
+      <span><strong>{name}</strong><span className="label">Object storage</span></span>
+    </div>
+  );
+}
+
+/** No badge without `caps`: which store it is comes from the API, so none is named before it answers. */
+function Header({ caps }: { caps?: FileCapabilities }) {
   return (
     <div className="q-head">
       <div>
         <h1>Files</h1>
         <p className="f-sub">Browse and manage your lakehouse buckets.</p>
       </div>
-      <div className="q-engine">
-        <img className="icon logo" src="/logos/seaweedfs.png" alt="" width="40" height="40" loading="lazy" />
-        <span><strong>SeaweedFS</strong><span className="label">Object storage</span></span>
-      </div>
+      {caps && <StoreBadge store={caps.objectStore} />}
     </div>
   );
 }
@@ -382,7 +399,7 @@ export function Files() {
   const bucketOptions = bucket && !names.includes(bucket) ? [bucket, ...names] : names;
   return (
     <>
-      <Header />
+      <Header caps={caps.caps} />
       <div className="q-context">
         <label>
           <span className="q-label">Stage</span>
