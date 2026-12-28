@@ -19,7 +19,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("requests", () => {
   it("reads file-capabilities", async () => {
     const calls = stub(200, { stages: [{ stage: "dev", operations: ["list_buckets"] }], max_upload_bytes: 10 });
-    expect(await getFileCapabilities()).toEqual({ stages: [{ stage: "dev", operations: ["list_buckets"] }], maxUploadBytes: 10 });
+    expect(await getFileCapabilities()).toEqual({ stages: [{ stage: "dev", operations: ["list_buckets"] }], maxUploadBytes: 10, objectStore: null });
     expect(calls[0].url.pathname).toBe("/api/v1/file-capabilities");
     expect(calls[0].init.credentials).toBe("same-origin");
   });
